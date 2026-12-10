@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, moveId, sortRows, columnSortAllowed, parseHidden } from "./pdl";
+import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, sortRows, parseHidden } from "./pdl";
 const KB = 1024;
 const file = (path: string, size = 10) => ({ path, type: "blob", size });
 describe("computeScore", () => {
@@ -57,17 +57,9 @@ describe("dates", () => {
 });
 
 describe("order", () => {
-  it("sorts from highest to lowest % when the teacher has not reordered", () => {
-    const rows = [{ id: "a", position: null, percent: 50 }, { id: "b", position: null, percent: 90 }, { id: "c", position: null, percent: undefined }];
+  it("sorts from highest to lowest %, with rows that have no % yet last", () => {
+    const rows = [{ id: "a", percent: 50 }, { id: "b", percent: 90 }, { id: "c", percent: undefined }];
     expect(orderRows(rows).map((r) => r.id)).toEqual(["b", "a", "c"]);
-  });
-  it("the teacher's manual order wins over %, and new registrations go last", () => {
-    const rows = [{ id: "a", position: 1, percent: 90 }, { id: "b", position: 0, percent: 10 }, { id: "new", position: null, percent: 100 }];
-    expect(orderRows(rows).map((r) => r.id)).toEqual(["b", "a", "new"]);
-  });
-  it("dropping a row on another moves it to that place", () => {
-    expect(moveId(["a", "b", "c", "d"], "a", "c")).toEqual(["b", "c", "a", "d"]);
-    expect(moveId(["a", "b", "c", "d"], "d", "b")).toEqual(["a", "d", "b", "c"]);
   });
 });
 
@@ -89,27 +81,6 @@ describe("column sort", () => {
   });
   it("sorts by Rinde", () => {
     expect(names(sortRows(rows, "approved", "desc"))[0]).toBe("axel");
-  });
-});
-
-describe("manual order vs column sorting", () => {
-  const manual = [
-    { id: "a", position: 2, percent: 90, student: "Ana", repo: "a/a", date: "26/11/26", review: "x", approved: false },
-    { id: "b", position: 0, percent: 50, student: "Zoe", repo: "b/b", date: "26/11/26", review: "x", approved: false },
-    { id: "c", position: 1, percent: 70, student: "Luz", repo: "c/c", date: "26/11/26", review: "x", approved: false },
-  ];
-  it("lets visitors sort by column, also when a manual order exists", () => {
-    expect(columnSortAllowed(false)).toBe(true);
-    expect(sortRows(orderRows(manual), "student", "asc").map((r) => r.id)).toEqual(["a", "c", "b"]);
-  });
-  it("never sorts by column with the lock open", () => {
-    expect(columnSortAllowed(true)).toBe(false);
-  });
-  it("leaves the manual order untouched after a column sort", () => {
-    const ordered = orderRows(manual);
-    sortRows(ordered, "percent", "desc");
-    expect(ordered.map((r) => r.id)).toEqual(["b", "c", "a"]);
-    expect(manual.map((r) => r.position)).toEqual([2, 0, 1]);
   });
 });
 

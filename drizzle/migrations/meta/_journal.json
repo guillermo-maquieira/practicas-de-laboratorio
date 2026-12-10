@@ -15,6 +15,13 @@
       "when": 1796929388894,
       "tag": "0001_students_position",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796931598201,
+      "tag": "0002_deprecate_students_position",
+      "breakpoints": true
     }
   ]
 }

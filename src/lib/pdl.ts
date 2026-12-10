@@ -11,43 +11,9 @@ export function filterByDate<T extends { date: string }>(rows: T[], date: string
   return rows.filter((r) => r.date === date);
 }
 
-/**
- * Table order: highest % first, until the teacher sets a manual order; then positions win
- * and rows without one (new registrations) go last, highest % first.
- */
-export function orderRows<T extends { position: number | null; percent: number | undefined }>(rows: T[]): T[] {
-  const byPercent = (a: T, b: T) => (b.percent ?? -1) - (a.percent ?? -1);
-  if (!rows.some((r) => r.position !== null)) return [...rows].sort(byPercent);
-  return [...rows].sort((a, b) => {
-    if (a.position !== null && b.position !== null) return a.position - b.position;
-    if (a.position !== null) return -1;
-    if (b.position !== null) return 1;
-    return byPercent(a, b);
-  });
-}
-
-/** True once the teacher has dragged rows into a manual order. */
-export function hasManualOrder(rows: { position: number | null }[]): boolean {
-  return rows.some((r) => r.position !== null);
-}
-
-/**
- * Column sorting is the visitors' automatic order: a temporary view of their own screen, available whenever
- * the lock is closed (with or without a manual order) and off with the lock open, where rows are dragged.
- * It only re-sorts what is shown; the saved manual order is never changed by it and returns when the sort is cleared.
- */
-export function columnSortAllowed(teacher: boolean): boolean {
-  return !teacher;
-}
-
-/** Moves `id` to the place `targetId` occupies (after it when moving down, before it when moving up). */
-export function moveId(ids: string[], id: string, targetId: string): string[] {
-  const from = ids.indexOf(id);
-  const to = ids.indexOf(targetId);
-  if (from < 0 || to < 0 || from === to) return ids;
-  const next = ids.filter((x) => x !== id);
-  next.splice(to, 0, id);
-  return next;
+/** Table order: always from highest to lowest %; rows without a % yet go last. */
+export function orderRows<T extends { percent: number | undefined }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1));
 }
 
 export const SORT_KEYS = ["student", "repo", "date", "percent", "review", "approved"] as const;

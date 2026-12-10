@@ -1,0 +1,1 @@
+COMMENT ON COLUMN public.students.position IS 'DEPRECATED: manual row order was removed; the table is ordered by progress % in the app.';
