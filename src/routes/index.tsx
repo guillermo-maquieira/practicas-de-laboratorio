@@ -159,7 +159,7 @@ function Index() {
     return sort ? sortRows(visible, sort, dir ?? "asc") : visible;
   }, [ordered, filter, sort, dir]);
 
-  // RANDOM: a student from the rows shown right now, announced in a dialog with confetti.
+  // A student from the rows shown right now, announced in a dialog with confetti.
   const [lucky, setLucky] = useState<{ name: string; repo: string } | null>(null);
   const drawRandom = async () => {
     const pick = pickRandom(rows);
@@ -168,6 +168,19 @@ function Index() {
     const { default: confetti } = await import("canvas-confetti");
     confetti({ particleCount: 160, spread: 90, origin: { y: 0.45 }, zIndex: 200, disableForReducedMotion: true });
   };
+
+  // Pressing R (not while typing in a field, and not with Ctrl/Cmd/Alt) shows a random student.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "r" || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      e.preventDefault();
+      drawRandom();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const updateStudent = (id: string, patch: Partial<Student>) => {
     const next = students.map((x) => (x.id === id ? { ...x, ...patch } : x));
@@ -255,12 +268,6 @@ function Index() {
             </label>
           ))}
         </fieldset>
-      </div>
-      <div className="mb-3">
-        <button type="button" onClick={drawRandom} disabled={rows.length === 0}
-          className="h-9 shrink-0 rounded-sm bg-primary px-4 text-sm font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-          Random
-        </button>
       </div>
 
       <div className="overflow-x-auto rounded-sm border">
