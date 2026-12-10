@@ -1,10 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { computeScore, DATES, ALL_DATES, filterByDate, type Score } from "@/lib/pdl";
+import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, moveId, sortRows, SORT_KEYS, type Score, type SortKey, type SortDir } from "@/lib/pdl";
 import { supabase } from "@/integrations/supabase/client";
-import { teacherUpdate, teacherDelete } from "@/lib/teacher.functions";
+import { teacherUpdate, teacherDelete, teacherReorder } from "@/lib/teacher.functions";
+
+type Search = { sort?: SortKey; dir?: SortDir };
+const COLUMNS: { key: SortKey; label: string }[] = [
+  { key: "student", label: "Alumno" }, { key: "repo", label: "Repositorio" }, { key: "date", label: "Fecha" },
+  { key: "percent", label: "Progreso %" }, { key: "review", label: "Revisión" }, { key: "approved", label: "Rinde" },
+];
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): Search => {
+    const sort = SORT_KEYS.find((k) => k === search["sort"]);
+    if (!sort) return {};
+    return { sort, dir: search["dir"] === "desc" ? "desc" : "asc" };
+  },
   head: () => ({
     meta: [
       { title: "PDL – Prácticas de Laboratorio" },
@@ -18,7 +29,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Student = { id: string; name: string; last: string; repo: string; date: string };
+type Student = { id: string; name: string; last: string; repo: string; date: string; position: number | null };
 type Override = { percent?: number | undefined; review?: string | undefined; date?: string | undefined; approved?: boolean | undefined };
 type Result = { score: Score | null; fail?: string | undefined };
 type Cached = Result & { at: number };
@@ -65,6 +76,13 @@ function fetchScore(repo: string): Promise<Result> {
 }
 
 function Index() {
+  const { sort, dir } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  // Click a column: ascending, then descending, then back to the normal order.
+  const toggleSort = (key: SortKey) => {
+    const next: Search = sort !== key ? { sort: key, dir: "asc" } : dir === "asc" ? { sort: key, dir: "desc" } : {};
+    navigate({ to: ".", search: next, replace: true });
+  };
   const [students, setStudents] = useState<Student[]>([]);
   const [overrides, setOverrides] = useState<Record<string, Override>>({});
   const [scores, setScores] = useState<Record<string, Score | null | undefined>>({});
@@ -74,11 +92,13 @@ function Index() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<string>(ALL_DATES);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
 
   const refresh = async () => {
     const { data } = await supabase.from("students").select("*").order("created_at");
     if (!data) return;
-    setStudents(data.map((r) => ({ id: r.id, name: r.name, last: r.last, repo: r.repo, date: r.date })));
+    setStudents(data.map((r) => ({ id: r.id, name: r.name, last: r.last, repo: r.repo, date: r.date, position: r.position })));
     const ov: Record<string, Override> = {};
     data.forEach((r) => { ov[r.id] = { percent: r.percent ?? undefined, review: r.review ?? undefined, date: r.override_date ?? undefined, approved: r.approved }; });
     setOverrides(ov);
@@ -114,11 +134,25 @@ function Index() {
     tUpdate(id, db);
   };
 
-  const rows = useMemo(() => filterByDate(students.map((s) => {
+  const ordered = useMemo(() => orderRows(students.map((s) => {
     const o = overrides[s.id] ?? {};
     const sc = scores[s.repo];
-    return { s, o, sc, percent: o.percent ?? sc?.percent, review: o.review ?? sc?.review, date: o.date ?? s.date };
-  }), filter).sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1)), [students, overrides, scores, filter]);
+    return { s, o, sc, position: s.position, student: `${s.name} ${s.last}`, repo: s.repo, approved: !!o.approved, percent: o.percent ?? sc?.percent, review: o.review ?? sc?.review, date: o.date ?? s.date };
+  })), [students, overrides, scores]);
+  const rows = useMemo(() => {
+    const visible = filterByDate(ordered, filter);
+    return sort ? sortRows(visible, sort, dir ?? "asc") : visible;
+  }, [ordered, filter, sort, dir]);
+  const canDrag = teacher && !sort;
+  const manualOrder = students.some((s) => s.position !== null);
+
+  const saveOrder = (ids: string[]) => {
+    setStudents((prev) => prev.map((x) => { const i = ids.indexOf(x.id); return { ...x, position: i < 0 ? null : i }; }));
+    teacherReorder({ data: { pin: pin(), ids } }).catch((e) => { window.alert("No se pudo guardar el orden: " + e.message); refresh(); });
+  };
+  const reorder = (id: string, targetId: string) => {
+    if (id !== targetId) saveOrder(moveId(ordered.map((r) => r.s.id), id, targetId));
+  };
 
   const updateStudent = (id: string, patch: Partial<Student>) => {
     const next = students.map((x) => (x.id === id ? { ...x, ...patch } : x));
@@ -197,22 +231,63 @@ function Index() {
         <span className="text-xs text-muted-foreground">
           {rows.length} {rows.length === 1 ? "alumno" : "alumnos"}
         </span>
+        {teacher && (
+          <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+            {sort ? "Quitá el orden por columna para arrastrar filas." : manualOrder ? "Orden manual." : "Arrastrá ⠿ para reordenar."}
+            {manualOrder && (
+              <button type="button" onClick={() => saveOrder([])} className="rounded-sm border px-2 py-1 font-bold uppercase tracking-wide hover:bg-accent">
+                Ordenar por %
+              </button>
+            )}
+          </span>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-sm border">
         <table className="w-full text-sm">
           <thead className="bg-ub text-left text-xs font-bold uppercase tracking-wider text-ub-foreground">
             <tr>
-              <th className="p-3">#</th><th className="p-3">Alumno</th><th className="p-3">Repositorio</th>
-              <th className="p-3">Fecha</th><th className="p-3">Progreso %</th><th className="p-3">Revisión</th>
-              <th className="p-3">Rinde</th>{teacher && <th className="p-3" />}
+              <th className="p-3">#</th>
+              {COLUMNS.map((c) => (
+                <th key={c.key} className="p-0" aria-sort={sort === c.key ? (dir === "desc" ? "descending" : "ascending") : "none"}>
+                  <button type="button" onClick={() => toggleSort(c.key)} title="Ordenar por esta columna"
+                    className="flex w-full items-center gap-1 whitespace-nowrap p-3 text-left font-bold uppercase tracking-wider hover:bg-white/10">
+                    {c.label}
+                    <span aria-hidden className={sort === c.key ? "" : "opacity-40"}>{sort === c.key ? (dir === "desc" ? "▼" : "▲") : "↕"}</span>
+                  </button>
+                </th>
+              ))}
+              {teacher && <th className="p-3" />}
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">Sin alumnos registrados.</td></tr>}
             {rows.map(({ s, o, sc, percent, review, date }, i) => (
-              <tr key={s.id} className="border-t">
-                <td className="p-3 text-muted-foreground">{i + 1}</td>
+              <tr key={s.id}
+                className={`border-t ${dragId === s.id ? "opacity-40" : ""} ${overId === s.id && dragId !== s.id ? "bg-accent" : ""}`}
+                onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(s.id); } }}
+                onDrop={(e) => { e.preventDefault(); if (dragId) reorder(dragId, s.id); setDragId(null); setOverId(null); }}>
+                <td className="p-3 text-muted-foreground">
+                  {canDrag ? (
+                    <div className="flex items-center gap-1 whitespace-nowrap">
+                      <span draggable role="button" aria-label={`Arrastrar para reordenar a ${s.name} ${s.last}`} title="Arrastrar para reordenar"
+                        className="cursor-grab select-none px-1 text-lg leading-none active:cursor-grabbing"
+                        onDragStart={(e) => {
+                          setDragId(s.id);
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", s.id);
+                          const tr = e.currentTarget.closest("tr");
+                          if (tr) e.dataTransfer.setDragImage(tr, 10, 10);
+                        }}
+                        onDragEnd={() => { setDragId(null); setOverId(null); }}>⠿</span>
+                      <span className="w-5 tabular-nums">{i + 1}</span>
+                      <button type="button" aria-label={`Subir a ${s.name} ${s.last}`} disabled={i === 0} onClick={() => { const t = rows[i - 1]; if (t) reorder(s.id, t.s.id); }}
+                        className="rounded-sm px-1 hover:bg-accent disabled:opacity-30">↑</button>
+                      <button type="button" aria-label={`Bajar a ${s.name} ${s.last}`} disabled={i === rows.length - 1} onClick={() => { const t = rows[i + 1]; if (t) reorder(s.id, t.s.id); }}
+                        className="rounded-sm px-1 hover:bg-accent disabled:opacity-30">↓</button>
+                    </div>
+                  ) : i + 1}
+                </td>
                 <td className="p-3 font-medium">
                   {teacher ? (
                     <div className="flex gap-1">

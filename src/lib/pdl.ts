@@ -11,6 +11,61 @@ export function filterByDate<T extends { date: string }>(rows: T[], date: string
   return rows.filter((r) => r.date === date);
 }
 
+/**
+ * Table order: highest % first, until the teacher sets a manual order; then positions win
+ * and rows without one (new registrations) go last, highest % first.
+ */
+export function orderRows<T extends { position: number | null; percent: number | undefined }>(rows: T[]): T[] {
+  const byPercent = (a: T, b: T) => (b.percent ?? -1) - (a.percent ?? -1);
+  if (!rows.some((r) => r.position !== null)) return [...rows].sort(byPercent);
+  return [...rows].sort((a, b) => {
+    if (a.position !== null && b.position !== null) return a.position - b.position;
+    if (a.position !== null) return -1;
+    if (b.position !== null) return 1;
+    return byPercent(a, b);
+  });
+}
+
+/** Moves `id` to the place `targetId` occupies (after it when moving down, before it when moving up). */
+export function moveId(ids: string[], id: string, targetId: string): string[] {
+  const from = ids.indexOf(id);
+  const to = ids.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) return ids;
+  const next = ids.filter((x) => x !== id);
+  next.splice(to, 0, id);
+  return next;
+}
+
+export const SORT_KEYS = ["student", "repo", "date", "percent", "review", "approved"] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
+export type SortDir = "asc" | "desc";
+type Sortable = { student: string; repo: string; date: string; percent: number | undefined; review: string | undefined; approved: boolean };
+
+/** "dd/mm/yy" as a number that sorts chronologically. */
+const dateValue = (d: string) => {
+  const [dd, mm, yy] = d.split("/").map(Number);
+  return (yy ?? 0) * 10000 + (mm ?? 0) * 100 + (dd ?? 0);
+};
+
+/** Sorts by one column; rows with no value for it always go last. */
+export function sortRows<T extends Sortable>(rows: T[], key: SortKey, dir: SortDir): T[] {
+  const value = (r: T): string | number | undefined => {
+    if (key === "date") return dateValue(r.date);
+    if (key === "approved") return r.approved ? 1 : 0;
+    if (key === "percent") return r.percent;
+    const v = r[key];
+    return v === undefined ? undefined : v.toLowerCase();
+  };
+  const sign = dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1;
+    if (typeof x === "number" && typeof y === "number") return sign * (x - y);
+    return sign * String(x).localeCompare(String(y), "es");
+  });
+}
+
 /** KB of real source code that earns the full 40 code points. */
 export const CODE_FULL_KB = 100;
 

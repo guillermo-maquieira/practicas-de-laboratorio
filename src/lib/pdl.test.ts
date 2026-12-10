@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeScore, DATES, ALL_DATES, filterByDate } from "./pdl";
+import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, moveId, sortRows } from "./pdl";
 const KB = 1024;
 const file = (path: string, size = 10) => ({ path, type: "blob", size });
 describe("computeScore", () => {
@@ -53,5 +53,41 @@ describe("dates", () => {
   it('"Todas" keeps every row', () => {
     const rows = [{ date: "26/11/26" }, { date: "17/12/26" }];
     expect(filterByDate(rows, ALL_DATES)).toHaveLength(2);
+  });
+});
+
+describe("order", () => {
+  it("sorts from highest to lowest % when the teacher has not reordered", () => {
+    const rows = [{ id: "a", position: null, percent: 50 }, { id: "b", position: null, percent: 90 }, { id: "c", position: null, percent: undefined }];
+    expect(orderRows(rows).map((r) => r.id)).toEqual(["b", "a", "c"]);
+  });
+  it("the teacher's manual order wins over %, and new registrations go last", () => {
+    const rows = [{ id: "a", position: 1, percent: 90 }, { id: "b", position: 0, percent: 10 }, { id: "new", position: null, percent: 100 }];
+    expect(orderRows(rows).map((r) => r.id)).toEqual(["b", "a", "new"]);
+  });
+  it("dropping a row on another moves it to that place", () => {
+    expect(moveId(["a", "b", "c", "d"], "a", "c")).toEqual(["b", "c", "a", "d"]);
+    expect(moveId(["a", "b", "c", "d"], "d", "b")).toEqual(["a", "d", "b", "c"]);
+  });
+});
+
+describe("column sort", () => {
+  const row = (student: string, date: string, percent: number | undefined, approved = false) =>
+    ({ student, repo: student, date, percent, review: undefined, approved });
+  const rows = [row("Brisa Paez", "11/02/27", 80), row("axel Flores", "17/12/26", undefined, true), row("Tomas Figini", "26/11/26", 68)];
+  const names = (r: { student: string }[]) => r.map((x) => x.student.split(" ")[0]);
+  it("sorts by student name both ways, ignoring capitals", () => {
+    expect(names(sortRows(rows, "student", "asc"))).toEqual(["axel", "Brisa", "Tomas"]);
+    expect(names(sortRows(rows, "student", "desc"))).toEqual(["Tomas", "Brisa", "axel"]);
+  });
+  it("sorts dates chronologically, not as text", () => {
+    expect(names(sortRows(rows, "date", "asc"))).toEqual(["Tomas", "axel", "Brisa"]);
+  });
+  it("sorts by % and keeps rows without a value last in both directions", () => {
+    expect(names(sortRows(rows, "percent", "desc"))).toEqual(["Brisa", "Tomas", "axel"]);
+    expect(names(sortRows(rows, "percent", "asc"))).toEqual(["Tomas", "Brisa", "axel"]);
+  });
+  it("sorts by Rinde", () => {
+    expect(names(sortRows(rows, "approved", "desc"))[0]).toBe("axel");
   });
 });

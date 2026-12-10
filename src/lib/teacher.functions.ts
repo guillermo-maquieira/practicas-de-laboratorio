@@ -31,3 +31,17 @@ export const teacherDelete = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/** Saves the manual row order; an empty list clears it (back to highest % first). */
+export const teacherReorder = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ pin: z.string(), ids: z.array(z.string().uuid()).max(1000) }).parse(d))
+  .handler(async ({ data }) => {
+    if (data.pin !== PIN) throw new Error("PIN incorrecto");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const cleared = await supabaseAdmin.from("students").update({ position: null }).not("id", "is", null);
+    if (cleared.error) throw new Error(cleared.error.message);
+    const results = await Promise.all(data.ids.map((id, i) => supabaseAdmin.from("students").update({ position: i }).eq("id", id)));
+    const failed = results.find((r) => r.error);
+    if (failed?.error) throw new Error(failed.error.message);
+    return { ok: true };
+  });

@@ -32,3 +32,5 @@ use the editor.
 - Students live in the Lovable Cloud `students` table: anyone may read/insert, teacher edits/deletes go through PIN-checked server functions in src/lib/teacher.functions.ts (why: shared data across browsers without user accounts).
 - Keep registration, teacher date editing, and date filtering on the shared DATES list in src/lib/pdl.ts so available dates stay consistent.
 - Repo scoring lives in computeScore (src/lib/pdl.ts): code points come from source-file bytes in the tree, never the repo's total size, and a failed GitHub answer is never scored as an empty repo (why: media files inflated grades and rate limits produced false low scores).
+- Table order comes from orderRows in src/lib/pdl.ts and the `position` column, written only by teacherReorder (why: one shared manual order for every visitor, PIN-protected).
+- Column sorting is a per-visitor view kept in the URL (`sort`, `dir`) via sortRows in src/lib/pdl.ts; it never writes `position`, and drag handles hide while it is active (why: a temporary view must not overwrite the shared manual order).

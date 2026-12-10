@@ -24,9 +24,11 @@ export type Database = {
           name: string
           override_date: string | null
           percent: number | null
+          position: number | null
           repo: string
           review: string | null
         }
+        ComputedFields: never
         Insert: {
           approved?: boolean
           created_at?: string
@@ -36,6 +38,7 @@ export type Database = {
           name: string
           override_date?: string | null
           percent?: number | null
+          position?: number | null
           repo: string
           review?: string | null
         }
@@ -48,6 +51,7 @@ export type Database = {
           name?: string
           override_date?: string | null
           percent?: number | null
+          position?: number | null
           repo?: string
           review?: string | null
         }
