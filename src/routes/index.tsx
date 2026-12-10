@@ -243,13 +243,9 @@ function Index() {
             {DATES.map((d) => <option key={d}>{d}</option>)}
           </select>
         </label>
-        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground min-[860px]:max-[959px]:hidden">
+        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
           {rows.length} {rows.length === 1 ? "alumno" : "alumnos"}
         </span>
-        <button type="button" onClick={drawRandom} disabled={rows.length === 0}
-          className="h-9 shrink-0 rounded-sm bg-primary px-4 text-sm font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-          Random
-        </button>
         <fieldset className="ml-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground min-[860px]:flex-nowrap">
           <legend className="float-left mr-2 font-bold uppercase tracking-wider">Columnas</legend>
           {COLUMNS.map((c) => (
@@ -259,6 +255,12 @@ function Index() {
             </label>
           ))}
         </fieldset>
+      </div>
+      <div className="mb-3">
+        <button type="button" onClick={drawRandom} disabled={rows.length === 0}
+          className="h-9 shrink-0 rounded-sm bg-primary px-4 text-sm font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+          Random
+        </button>
       </div>
 
       <div className="overflow-x-auto rounded-sm border">
