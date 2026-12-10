@@ -20,6 +20,11 @@ export const SORT_KEYS = ["student", "repo", "date", "percent", "review", "appro
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
 
+/** RANDOM button: one of the rows shown at that moment (after the date filter); undefined when none is shown. */
+export function pickRandom<T>(shown: T[], random: () => number = Math.random): T | undefined {
+  return shown[Math.min(shown.length - 1, Math.floor(random() * shown.length))];
+}
+
 /** Hidden columns as kept in the URL ("date,review"): unknown names are dropped, duplicates removed. */
 export function parseHidden(value: unknown): SortKey[] {
   if (typeof value !== "string") return [];

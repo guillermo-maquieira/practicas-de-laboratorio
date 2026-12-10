@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, sortRows, parseHidden } from "./pdl";
+import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, sortRows, parseHidden, pickRandom } from "./pdl";
 const KB = 1024;
 const file = (path: string, size = 10) => ({ path, type: "blob", size });
 describe("computeScore", () => {
@@ -90,5 +90,18 @@ describe("hidden columns", () => {
   });
   it("keeps only real column names", () => {
     expect(parseHidden("review,nope,date,review")).toEqual(["date", "review"]);
+  });
+});
+
+describe("random student", () => {
+  const rows = [{ id: "a", date: "26/11/26" }, { id: "b", date: "17/12/26" }, { id: "c", date: "17/12/26" }];
+  it("only picks from the students being shown", () => {
+    const shown = filterByDate(rows, "17/12/26");
+    for (const r of [0, 0.3, 0.5, 0.99, 1]) expect(shown).toContain(pickRandom(shown, () => r));
+    expect(pickRandom(shown, () => 0)?.id).toBe("b");
+    expect(pickRandom(shown, () => 0.99)?.id).toBe("c");
+  });
+  it("picks nobody when no student is shown", () => {
+    expect(pickRandom([], () => 0.5)).toBeUndefined();
   });
 });

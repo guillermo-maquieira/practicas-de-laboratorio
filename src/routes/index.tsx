@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, sortRows, parseHidden, SORT_KEYS, type Score, type SortKey, type SortDir } from "@/lib/pdl";
+import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, sortRows, parseHidden, pickRandom, SORT_KEYS, type Score, type SortKey, type SortDir } from "@/lib/pdl";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { teacherUpdate, teacherDelete } from "@/lib/teacher.functions";
 
@@ -158,6 +159,16 @@ function Index() {
     return sort ? sortRows(visible, sort, dir ?? "asc") : visible;
   }, [ordered, filter, sort, dir]);
 
+  // RANDOM: a student from the rows shown right now, announced in a dialog with confetti.
+  const [lucky, setLucky] = useState<{ name: string; repo: string } | null>(null);
+  const drawRandom = async () => {
+    const pick = pickRandom(rows);
+    if (!pick) return;
+    setLucky({ name: `${pick.s.name} ${pick.s.last}`, repo: pick.s.repo });
+    const { default: confetti } = await import("canvas-confetti");
+    confetti({ particleCount: 160, spread: 90, origin: { y: 0.45 }, zIndex: 200, disableForReducedMotion: true });
+  };
+
   const updateStudent = (id: string, patch: Partial<Student>) => {
     const next = students.map((x) => (x.id === id ? { ...x, ...patch } : x));
     setStudents(next); tUpdate(id, patch);
@@ -232,9 +243,13 @@ function Index() {
             {DATES.map((d) => <option key={d}>{d}</option>)}
           </select>
         </label>
-        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground min-[860px]:max-[959px]:hidden">
           {rows.length} {rows.length === 1 ? "alumno" : "alumnos"}
         </span>
+        <button type="button" onClick={drawRandom} disabled={rows.length === 0}
+          className="h-9 shrink-0 rounded-sm bg-primary px-4 text-sm font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+          Random
+        </button>
         <fieldset className="ml-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground min-[860px]:flex-nowrap">
           <legend className="float-left mr-2 font-bold uppercase tracking-wider">Columnas</legend>
           {COLUMNS.map((c) => (
@@ -337,6 +352,19 @@ function Index() {
         </table>
       </div>
       </div>
+      <Dialog open={lucky !== null} onOpenChange={(open) => { if (!open) setLucky(null); }}>
+        <DialogContent className="text-center sm:max-w-md">
+          <DialogHeader>
+            <DialogDescription className="text-center text-xs font-bold uppercase tracking-wider">Alumno al azar</DialogDescription>
+            <DialogTitle className="text-center text-3xl font-bold uppercase tracking-wide text-primary">{lucky?.name}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">{lucky?.repo}</p>
+          <button type="button" onClick={drawRandom}
+            className="mx-auto h-9 rounded-sm border px-4 text-sm font-bold uppercase tracking-wide hover:bg-accent">
+            Otro
+          </button>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
