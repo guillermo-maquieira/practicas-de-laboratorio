@@ -93,17 +93,23 @@ describe("column sort", () => {
 });
 
 describe("manual order vs column sorting", () => {
-  const auto = [{ position: null }, { position: null }];
-  const manual = [{ position: 0 }, { position: null }];
-  it("lets visitors sort by column while no manual order exists", () => {
-    expect(columnSortAllowed(false, auto)).toBe(true);
-  });
-  it("turns column sorting off for everyone once rows were ordered manually", () => {
-    expect(columnSortAllowed(false, manual)).toBe(false);
+  const manual = [
+    { id: "a", position: 2, percent: 90, student: "Ana", repo: "a/a", date: "26/11/26", review: "x", approved: false },
+    { id: "b", position: 0, percent: 50, student: "Zoe", repo: "b/b", date: "26/11/26", review: "x", approved: false },
+    { id: "c", position: 1, percent: 70, student: "Luz", repo: "c/c", date: "26/11/26", review: "x", approved: false },
+  ];
+  it("lets visitors sort by column, also when a manual order exists", () => {
+    expect(columnSortAllowed(false)).toBe(true);
+    expect(sortRows(orderRows(manual), "student", "asc").map((r) => r.id)).toEqual(["a", "c", "b"]);
   });
   it("never sorts by column with the lock open", () => {
-    expect(columnSortAllowed(true, auto)).toBe(false);
-    expect(columnSortAllowed(true, manual)).toBe(false);
+    expect(columnSortAllowed(true)).toBe(false);
+  });
+  it("leaves the manual order untouched after a column sort", () => {
+    const ordered = orderRows(manual);
+    sortRows(ordered, "percent", "desc");
+    expect(ordered.map((r) => r.id)).toEqual(["b", "c", "a"]);
+    expect(manual.map((r) => r.position)).toEqual([2, 0, 1]);
   });
 });
 

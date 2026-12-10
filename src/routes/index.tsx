@@ -102,8 +102,8 @@ function Index() {
   const [scores, setScores] = useState<Record<string, Score | null | undefined>>({});
   const [fails, setFails] = useState<Record<string, string | undefined>>({});
   const [teacher, setTeacher] = useState(false);
-  // Column sorting is the visitors' automatic order: off with the lock open, and off for everyone once a manual order exists.
-  const sortable = columnSortAllowed(teacher, students);
+  // Column sorting is the visitors' automatic order: a temporary view with the lock closed; it never changes the saved manual order.
+  const sortable = columnSortAllowed(teacher);
   const sort = sortable ? search.sort : undefined;
   const dir = search.dir;
   const [form, setForm] = useState({ name: "", last: "", repo: "", date: DATES[0] as string });

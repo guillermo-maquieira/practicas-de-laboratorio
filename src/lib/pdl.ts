@@ -32,11 +32,12 @@ export function hasManualOrder(rows: { position: number | null }[]): boolean {
 }
 
 /**
- * Column sorting is the visitors' automatic order: it is off with the lock open (rows are dragged there)
- * and off for everyone once a manual order exists, so the automatic order can never replace the manual one.
+ * Column sorting is the visitors' automatic order: a temporary view of their own screen, available whenever
+ * the lock is closed (with or without a manual order) and off with the lock open, where rows are dragged.
+ * It only re-sorts what is shown; the saved manual order is never changed by it and returns when the sort is cleared.
  */
-export function columnSortAllowed(teacher: boolean, rows: { position: number | null }[]): boolean {
-  return !teacher && !hasManualOrder(rows);
+export function columnSortAllowed(teacher: boolean): boolean {
+  return !teacher;
 }
 
 /** Moves `id` to the place `targetId` occupies (after it when moving down, before it when moving up). */
