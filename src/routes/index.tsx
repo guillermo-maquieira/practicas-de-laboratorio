@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, moveId, sortRows, SORT_KEYS, type Score, type SortKey, type SortDir } from "@/lib/pdl";
+import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, moveId, sortRows, columnSortAllowed, parseHidden, SORT_KEYS, type Score, type SortKey, type SortDir } from "@/lib/pdl";
 import { supabase } from "@/integrations/supabase/client";
 import { teacherUpdate, teacherDelete, teacherReorder } from "@/lib/teacher.functions";
 
-type Search = { sort?: SortKey; dir?: SortDir };
+type Search = { sort?: SortKey; dir?: SortDir; hide?: string };
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "student", label: "Alumno" }, { key: "repo", label: "Repositorio" }, { key: "date", label: "Fecha" },
   { key: "percent", label: "Progreso %" }, { key: "review", label: "Revisión" }, { key: "approved", label: "Rinde" },
@@ -12,9 +12,12 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): Search => {
+    const out: Search = {};
+    const hide = parseHidden(search["hide"]).join(",");
+    if (hide) out.hide = hide;
     const sort = SORT_KEYS.find((k) => k === search["sort"]);
-    if (!sort) return {};
-    return { sort, dir: search["dir"] === "desc" ? "desc" : "asc" };
+    if (sort) { out.sort = sort; out.dir = search["dir"] === "desc" ? "desc" : "asc"; }
+    return out;
   },
   head: () => ({
     meta: [
@@ -81,6 +84,17 @@ function Index() {
   // Click a column: ascending, then descending, then back to the normal order.
   const toggleSort = (key: SortKey) => {
     const next: Search = sort !== key ? { sort: key, dir: "asc" } : dir === "asc" ? { sort: key, dir: "desc" } : {};
+    if (search.hide) next.hide = search.hide;
+    navigate({ to: ".", search: next, replace: true });
+  };
+  // Columns each person unticks are hidden on their own screen only (kept in the URL).
+  const hidden = parseHidden(search.hide);
+  const show = (key: SortKey) => !hidden.includes(key);
+  const toggleColumn = (key: SortKey) => {
+    const hide = SORT_KEYS.filter((k) => (k === key ? show(k) : !show(k))).join(",");
+    const next: Search = {};
+    if (search.sort) { next.sort = search.sort; next.dir = search.dir ?? "asc"; }
+    if (hide) next.hide = hide;
     navigate({ to: ".", search: next, replace: true });
   };
   const [students, setStudents] = useState<Student[]>([]);
@@ -88,8 +102,9 @@ function Index() {
   const [scores, setScores] = useState<Record<string, Score | null | undefined>>({});
   const [fails, setFails] = useState<Record<string, string | undefined>>({});
   const [teacher, setTeacher] = useState(false);
-  // Column sorting is the visitors' view; with the lock open the table always shows the saved order so rows can be dragged.
-  const sort = teacher ? undefined : search.sort;
+  // Column sorting is the visitors' automatic order: off with the lock open, and off for everyone once a manual order exists.
+  const sortable = columnSortAllowed(teacher, students);
+  const sort = sortable ? search.sort : undefined;
   const dir = search.dir;
   const [form, setForm] = useState({ name: "", last: "", repo: "", date: DATES[0] as string });
   const [error, setError] = useState("");
@@ -232,6 +247,15 @@ function Index() {
         <span className="text-xs text-muted-foreground">
           {rows.length} {rows.length === 1 ? "alumno" : "alumnos"}
         </span>
+        <fieldset className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <legend className="float-left mr-3 font-bold uppercase tracking-wider">Columnas</legend>
+          {COLUMNS.map((c) => (
+            <label key={c.key} className="flex items-center gap-1 whitespace-nowrap">
+              <input type="checkbox" className="size-3.5 accent-primary" checked={show(c.key)} onChange={() => toggleColumn(c.key)} />
+              {c.label}
+            </label>
+          ))}
+        </fieldset>
       </div>
 
       <div className="overflow-x-auto rounded-sm border">
@@ -239,9 +263,9 @@ function Index() {
           <thead className="bg-ub text-left text-xs font-bold uppercase tracking-wider text-ub-foreground">
             <tr>
               <th className="p-3">#</th>
-              {COLUMNS.map((c) => (
+              {COLUMNS.filter((c) => show(c.key)).map((c) => (
                 <th key={c.key} className="p-0" aria-sort={sort === c.key ? (dir === "desc" ? "descending" : "ascending") : "none"}>
-                  {teacher ? <span className="block whitespace-nowrap p-3">{c.label}</span> : (
+                  {!sortable ? <span className="block whitespace-nowrap p-3">{c.label}</span> : (
                     <button type="button" onClick={() => toggleSort(c.key)} title="Ordenar por esta columna"
                       className="flex w-full items-center gap-1 whitespace-nowrap p-3 text-left font-bold uppercase tracking-wider hover:bg-white/10">
                       {c.label}
@@ -281,6 +305,7 @@ function Index() {
                     </div>
                   ) : i + 1}
                 </td>
+                {show("student") && (
                 <td className="p-3 font-medium">
                   {teacher ? (
                     <div className="flex gap-1">
@@ -289,9 +314,13 @@ function Index() {
                     </div>
                   ) : <>{s.name} {s.last}</>}
                 </td>
+                )}
+                {show("repo") && (
                 <td className="p-3">{teacher ? (
                   <input className={`${input} w-44`} defaultValue={s.repo} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== s.repo) updateStudent(s.id, { repo: v }); }} />
                 ) : <a className="text-primary hover:underline" href={`https://github.com/${s.repo}`} target="_blank" rel="noreferrer">{s.repo}</a>}</td>
+                )}
+                {show("date") && (
                 <td className="p-3">
                   {teacher ? (
                     <select className={input} value={date} onChange={(e) => setOv(s.id, { date: e.target.value })}>
@@ -299,6 +328,8 @@ function Index() {
                     </select>
                   ) : date}
                 </td>
+                )}
+                {show("percent") && (
                 <td className="p-3 min-w-44">
                   {percent === undefined ? (sc === null ? <span>— ⚠️</span> : <span className="text-muted-foreground">…</span>) : (
                     <div className="flex items-center gap-2">
@@ -315,11 +346,15 @@ function Index() {
                     <input type="number" placeholder="%" className={`${input} mt-1 w-16 px-1`} onChange={(e) => setOv(s.id, { percent: Number(e.target.value) })} />
                   )}
                 </td>
+                )}
+                {show("review") && (
                 <td className="p-3 text-muted-foreground">
                   {teacher ? (
                     <input className={`${input} w-full`} value={review ?? ""} onChange={(e) => setOv(s.id, { review: e.target.value })} />
                   ) : (review ?? (sc === null ? `— ⚠️ ${fails[s.repo] ?? ""}` : "…"))}
                 </td>
+                )}
+                {show("approved") && (
                 <td className="p-3 text-center">
                   {teacher ? (
                     <input type="checkbox" aria-label="Rinde" className="size-4 accent-primary" checked={!!o.approved} onChange={(e) => setOv(s.id, { approved: e.target.checked })} />
@@ -327,6 +362,7 @@ function Index() {
                     <span aria-label="Rinde" className={o.approved ? "font-bold text-primary" : "text-muted-foreground"}>{o.approved ? "✓" : "?"}</span>
                   )}
                 </td>
+                )}
                 {teacher && (
                   <td className="p-3 text-center">
                     <button aria-label="Eliminar fila" onClick={() => removeStudent(s.id)} className="rounded-md px-2 py-1 text-destructive hover:bg-accent">✕</button>

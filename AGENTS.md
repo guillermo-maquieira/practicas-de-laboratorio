@@ -33,4 +33,5 @@ use the editor.
 - Keep registration, teacher date editing, and date filtering on the shared DATES list in src/lib/pdl.ts so available dates stay consistent.
 - Repo scoring lives in computeScore (src/lib/pdl.ts): code points come from source-file bytes in the tree, never the repo's total size, and a failed GitHub answer is never scored as an empty repo (why: media files inflated grades and rate limits produced false low scores).
 - Table order comes from orderRows in src/lib/pdl.ts and the `position` column, written only by teacherReorder (why: one shared manual order for every visitor, PIN-protected).
-- Column sorting is the locked (visitor) view, kept in the URL (`sort`, `dir`) via sortRows in src/lib/pdl.ts and never written to `position`; with the lock open the column sort is ignored and rows are always draggable (why: the two orders must never block each other).
+- Column sorting (URL `sort`, `dir`, via sortRows) is allowed only when columnSortAllowed in src/lib/pdl.ts says so: lock closed and no manual order; it never writes `position` (why: the automatic order must never replace or block the manual one).
+- Hidden columns are a per-viewer view kept in the URL (`hide`, parsed by parseHidden in src/lib/pdl.ts), never stored in the database (why: one person's column choice must not change what others see).

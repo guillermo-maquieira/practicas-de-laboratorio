@@ -26,6 +26,19 @@ export function orderRows<T extends { position: number | null; percent: number |
   });
 }
 
+/** True once the teacher has dragged rows into a manual order. */
+export function hasManualOrder(rows: { position: number | null }[]): boolean {
+  return rows.some((r) => r.position !== null);
+}
+
+/**
+ * Column sorting is the visitors' automatic order: it is off with the lock open (rows are dragged there)
+ * and off for everyone once a manual order exists, so the automatic order can never replace the manual one.
+ */
+export function columnSortAllowed(teacher: boolean, rows: { position: number | null }[]): boolean {
+  return !teacher && !hasManualOrder(rows);
+}
+
 /** Moves `id` to the place `targetId` occupies (after it when moving down, before it when moving up). */
 export function moveId(ids: string[], id: string, targetId: string): string[] {
   const from = ids.indexOf(id);
@@ -39,6 +52,13 @@ export function moveId(ids: string[], id: string, targetId: string): string[] {
 export const SORT_KEYS = ["student", "repo", "date", "percent", "review", "approved"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
+
+/** Hidden columns as kept in the URL ("date,review"): unknown names are dropped, duplicates removed. */
+export function parseHidden(value: unknown): SortKey[] {
+  if (typeof value !== "string") return [];
+  const names = value.split(",");
+  return SORT_KEYS.filter((k) => names.includes(k));
+}
 type Sortable = { student: string; repo: string; date: string; percent: number | undefined; review: string | undefined; approved: boolean };
 
 /** "dd/mm/yy" as a number that sorts chronologically. */

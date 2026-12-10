@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, moveId, sortRows } from "./pdl";
+import { computeScore, DATES, ALL_DATES, filterByDate, orderRows, moveId, sortRows, columnSortAllowed, parseHidden } from "./pdl";
 const KB = 1024;
 const file = (path: string, size = 10) => ({ path, type: "blob", size });
 describe("computeScore", () => {
@@ -89,5 +89,29 @@ describe("column sort", () => {
   });
   it("sorts by Rinde", () => {
     expect(names(sortRows(rows, "approved", "desc"))[0]).toBe("axel");
+  });
+});
+
+describe("manual order vs column sorting", () => {
+  const auto = [{ position: null }, { position: null }];
+  const manual = [{ position: 0 }, { position: null }];
+  it("lets visitors sort by column while no manual order exists", () => {
+    expect(columnSortAllowed(false, auto)).toBe(true);
+  });
+  it("turns column sorting off for everyone once rows were ordered manually", () => {
+    expect(columnSortAllowed(false, manual)).toBe(false);
+  });
+  it("never sorts by column with the lock open", () => {
+    expect(columnSortAllowed(true, auto)).toBe(false);
+    expect(columnSortAllowed(true, manual)).toBe(false);
+  });
+});
+
+describe("hidden columns", () => {
+  it("hides nothing by default", () => {
+    expect(parseHidden(undefined)).toEqual([]);
+  });
+  it("keeps only real column names", () => {
+    expect(parseHidden("review,nope,date,review")).toEqual(["date", "review"]);
   });
 });
