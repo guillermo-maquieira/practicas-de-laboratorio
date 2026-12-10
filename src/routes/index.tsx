@@ -146,7 +146,6 @@ function Index() {
     const visible = filterByDate(ordered, filter);
     return sort ? sortRows(visible, sort, dir ?? "asc") : visible;
   }, [ordered, filter, sort, dir]);
-  const manualOrder = students.some((s) => s.position !== null);
 
   const saveOrder = (ids: string[]) => {
     setStudents((prev) => prev.map((x) => { const i = ids.indexOf(x.id); return { ...x, position: i < 0 ? null : i }; }));
@@ -233,16 +232,6 @@ function Index() {
         <span className="text-xs text-muted-foreground">
           {rows.length} {rows.length === 1 ? "alumno" : "alumnos"}
         </span>
-        {teacher && (
-          <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
-            {manualOrder ? "Orden manual." : "Arrastrá ⠿ para reordenar."}
-            {manualOrder && (
-              <button type="button" onClick={() => saveOrder([])} className="rounded-sm border px-2 py-1 font-bold uppercase tracking-wide hover:bg-accent">
-                Ordenar por %
-              </button>
-            )}
-          </span>
-        )}
       </div>
 
       <div className="overflow-x-auto rounded-sm border">
