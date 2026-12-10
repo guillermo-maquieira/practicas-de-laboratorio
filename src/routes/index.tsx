@@ -76,7 +76,7 @@ function fetchScore(repo: string): Promise<Result> {
 }
 
 function Index() {
-  const { sort, dir } = Route.useSearch();
+  const search = Route.useSearch();
   const navigate = Route.useNavigate();
   // Click a column: ascending, then descending, then back to the normal order.
   const toggleSort = (key: SortKey) => {
@@ -88,6 +88,9 @@ function Index() {
   const [scores, setScores] = useState<Record<string, Score | null | undefined>>({});
   const [fails, setFails] = useState<Record<string, string | undefined>>({});
   const [teacher, setTeacher] = useState(false);
+  // Column sorting is the visitors' view; with the lock open the table always shows the saved order so rows can be dragged.
+  const sort = teacher ? undefined : search.sort;
+  const dir = search.dir;
   const [form, setForm] = useState({ name: "", last: "", repo: "", date: DATES[0] as string });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -143,7 +146,6 @@ function Index() {
     const visible = filterByDate(ordered, filter);
     return sort ? sortRows(visible, sort, dir ?? "asc") : visible;
   }, [ordered, filter, sort, dir]);
-  const canDrag = teacher && !sort;
   const manualOrder = students.some((s) => s.position !== null);
 
   const saveOrder = (ids: string[]) => {
@@ -233,7 +235,7 @@ function Index() {
         </span>
         {teacher && (
           <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
-            {sort ? "Quitá el orden por columna para arrastrar filas." : manualOrder ? "Orden manual." : "Arrastrá ⠿ para reordenar."}
+            {manualOrder ? "Orden manual." : "Arrastrá ⠿ para reordenar."}
             {manualOrder && (
               <button type="button" onClick={() => saveOrder([])} className="rounded-sm border px-2 py-1 font-bold uppercase tracking-wide hover:bg-accent">
                 Ordenar por %
@@ -250,11 +252,13 @@ function Index() {
               <th className="p-3">#</th>
               {COLUMNS.map((c) => (
                 <th key={c.key} className="p-0" aria-sort={sort === c.key ? (dir === "desc" ? "descending" : "ascending") : "none"}>
-                  <button type="button" onClick={() => toggleSort(c.key)} title="Ordenar por esta columna"
-                    className="flex w-full items-center gap-1 whitespace-nowrap p-3 text-left font-bold uppercase tracking-wider hover:bg-white/10">
-                    {c.label}
-                    <span aria-hidden className={sort === c.key ? "" : "opacity-40"}>{sort === c.key ? (dir === "desc" ? "▼" : "▲") : "↕"}</span>
-                  </button>
+                  {teacher ? <span className="block whitespace-nowrap p-3">{c.label}</span> : (
+                    <button type="button" onClick={() => toggleSort(c.key)} title="Ordenar por esta columna"
+                      className="flex w-full items-center gap-1 whitespace-nowrap p-3 text-left font-bold uppercase tracking-wider hover:bg-white/10">
+                      {c.label}
+                      <span aria-hidden className={sort === c.key ? "" : "opacity-40"}>{sort === c.key ? (dir === "desc" ? "▼" : "▲") : "↕"}</span>
+                    </button>
+                  )}
                 </th>
               ))}
               {teacher && <th className="p-3" />}
@@ -268,7 +272,7 @@ function Index() {
                 onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(s.id); } }}
                 onDrop={(e) => { e.preventDefault(); if (dragId) reorder(dragId, s.id); setDragId(null); setOverId(null); }}>
                 <td className="p-3 text-muted-foreground">
-                  {canDrag ? (
+                  {teacher ? (
                     <div className="flex items-center gap-1 whitespace-nowrap">
                       <span draggable role="button" aria-label={`Arrastrar para reordenar a ${s.name} ${s.last}`} title="Arrastrar para reordenar"
                         className="cursor-grab select-none px-1 text-lg leading-none active:cursor-grabbing"
