@@ -14,9 +14,13 @@ describe("computeScore", () => {
 });
 
 describe("dates", () => {
-  it("every date carries the year /26", () => {
-    expect(DATES).toEqual(["26/11/26", "17/12/26"]);
-    DATES.forEach((d) => expect(d.endsWith("/26")).toBe(true));
+  it("includes February 11, 2027 and retains the existing dates", () => {
+    expect(DATES).toEqual(["26/11/26", "17/12/26", "11/02/2027"]);
+  });
+
+  it("filters registrations for February 11, 2027", () => {
+    const rows = [{ date: "26/11/26" }, { date: "11/02/2027" }, { date: "17/12/26" }];
+    expect(filterByDate(rows, "11/02/2027")).toEqual([{ date: "11/02/2027" }]);
   });
 
   it("filter by date keeps only that date", () => {
