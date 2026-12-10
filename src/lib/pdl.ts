@@ -2,7 +2,7 @@ export type TreeItem = { path: string; type: string };
 export type RepoInfo = { size: number; description: string | null };
 export type Score = { percent: number; review: string };
 
-export const DATES = ["26/11/26", "17/12/26", "11/02/2027"] as const;
+export const DATES = ["26/11/26", "17/12/26", "11/02/27"] as const;
 export const ALL_DATES = "Todas" as const;
 
 /** Rows whose effective date matches the filter ("Todas" keeps every row). */
