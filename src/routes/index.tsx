@@ -236,19 +236,19 @@ function Index() {
         {error && <p className="text-sm text-destructive sm:col-span-5">{error}</p>}
       </form>
 
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+      <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-3 min-[860px]:flex-nowrap">
+        <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Filtrar por fecha
           <select className={input} value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option>{ALL_DATES}</option>
             {DATES.map((d) => <option key={d}>{d}</option>)}
           </select>
         </label>
-        <span className="text-xs text-muted-foreground">
+        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
           {rows.length} {rows.length === 1 ? "alumno" : "alumnos"}
         </span>
-        <fieldset className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <legend className="float-left mr-3 font-bold uppercase tracking-wider">Columnas</legend>
+        <fieldset className="ml-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground min-[860px]:flex-nowrap">
+          <legend className="float-left mr-2 font-bold uppercase tracking-wider">Columnas</legend>
           {COLUMNS.map((c) => (
             <label key={c.key} className="flex items-center gap-1 whitespace-nowrap">
               <input type="checkbox" className="size-3.5 accent-primary" checked={show(c.key)} onChange={() => toggleColumn(c.key)} />
