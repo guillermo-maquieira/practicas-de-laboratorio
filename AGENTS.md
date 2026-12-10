@@ -31,3 +31,4 @@ use the editor.
 # AGENTS
 - Students live in the Lovable Cloud `students` table: anyone may read/insert, teacher edits/deletes go through PIN-checked server functions in src/lib/teacher.functions.ts (why: shared data across browsers without user accounts).
 - Keep registration, teacher date editing, and date filtering on the shared DATES list in src/lib/pdl.ts so available dates stay consistent.
+- Repo scoring lives in computeScore (src/lib/pdl.ts): code points come from source-file bytes in the tree, never the repo's total size, and a failed GitHub answer is never scored as an empty repo (why: media files inflated grades and rate limits produced false low scores).

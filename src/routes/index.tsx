@@ -20,38 +20,55 @@ export const Route = createFileRoute("/")({
 
 type Student = { id: string; name: string; last: string; repo: string; date: string };
 type Override = { percent?: number | undefined; review?: string | undefined; date?: string | undefined; approved?: boolean | undefined };
-type Cached = { at: number; score: Score | null };
+type Result = { score: Score | null; fail?: string | undefined };
+type Cached = Result & { at: number };
 const TTL = 30 * 60 * 1000;
+const FAIL_TTL = 2 * 60 * 1000;
+const CACHE = "pdl-cache-v2";
 const PIN = "8954";
 const load = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? "") as T; } catch { return d; } };
 const save = (k: string, v: unknown) => localStorage.setItem(k, JSON.stringify(v));
 
-async function fetchScore(repo: string): Promise<Score | null> {
-  const cache = load<Record<string, Cached>>("pdl-cache", {});
-  const c = cache[repo];
-  if (c && Date.now() - c.at < TTL) return c.score;
-  let score: Score | null = null;
+async function analyse(repo: string): Promise<Result> {
+  const c = load<Record<string, Cached>>(CACHE, {})[repo];
+  if (c && Date.now() - c.at < (c.score ? TTL : FAIL_TTL)) return { score: c.score, fail: c.fail };
+  const put = (r: Result) => {
+    const all = load<Record<string, Cached>>(CACHE, {});
+    all[repo] = { at: Date.now(), ...r };
+    save(CACHE, all);
+    return r;
+  };
+  // GitHub refused or was unreachable: keep the last good result instead of scoring an incomplete answer.
+  const unavailable: Result = c?.score
+    ? { score: c.score }
+    : { score: null, fail: "GitHub no respondió. Recargá la página en unos minutos." };
   try {
     const [r, t] = await Promise.all([
       fetch(`https://api.github.com/repos/${repo}`),
       fetch(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`),
     ]);
-    if (r.ok) {
-      const info = await r.json();
-      const tree = t.ok ? (await t.json()).tree ?? [] : [];
-      score = computeScore(info, tree);
-    }
-  } catch { score = null; }
-  const fresh = load<Record<string, Cached>>("pdl-cache", {});
-  fresh[repo] = { at: Date.now(), score };
-  save("pdl-cache", fresh);
-  return score;
+    if (r.status === 404) return put({ score: null, fail: "El repositorio no existe o es privado." });
+    if (!r.ok) return unavailable;
+    let tree = [];
+    if (t.ok) tree = (await t.json()).tree ?? [];
+    else if (t.status !== 409 && t.status !== 404) return unavailable; // 409/404 = empty repo
+    return put({ score: computeScore(await r.json(), tree) });
+  } catch { return unavailable; }
+}
+
+// Students sharing a repo share one request.
+const inflight = new Map<string, Promise<Result>>();
+function fetchScore(repo: string): Promise<Result> {
+  let p = inflight.get(repo);
+  if (!p) { p = analyse(repo).finally(() => inflight.delete(repo)); inflight.set(repo, p); }
+  return p;
 }
 
 function Index() {
   const [students, setStudents] = useState<Student[]>([]);
   const [overrides, setOverrides] = useState<Record<string, Override>>({});
   const [scores, setScores] = useState<Record<string, Score | null | undefined>>({});
+  const [fails, setFails] = useState<Record<string, string | undefined>>({});
   const [teacher, setTeacher] = useState(false);
   const [form, setForm] = useState({ name: "", last: "", repo: "", date: DATES[0] as string });
   const [error, setError] = useState("");
@@ -79,7 +96,10 @@ function Index() {
   useEffect(() => {
     students.forEach((s) => {
       if (scores[s.repo] !== undefined) return;
-      fetchScore(s.repo).then((sc) => setScores((p) => ({ ...p, [s.repo]: sc })));
+      fetchScore(s.repo).then((r) => {
+        setScores((p) => ({ ...p, [s.repo]: r.score }));
+        setFails((p) => ({ ...p, [s.repo]: r.fail }));
+      });
     });
   }, [students]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -230,7 +250,7 @@ function Index() {
                 <td className="p-3 text-muted-foreground">
                   {teacher ? (
                     <input className={`${input} w-full`} value={review ?? ""} onChange={(e) => setOv(s.id, { review: e.target.value })} />
-                  ) : (review ?? (sc === null ? "— ⚠️" : "…"))}
+                  ) : (review ?? (sc === null ? `— ⚠️ ${fails[s.repo] ?? ""}` : "…"))}
                 </td>
                 <td className="p-3 text-center">
                   {teacher ? (

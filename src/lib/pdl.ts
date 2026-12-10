@@ -1,5 +1,5 @@
-export type TreeItem = { path: string; type: string };
-export type RepoInfo = { size: number; description: string | null };
+export type TreeItem = { path: string; type: string; size?: number | undefined };
+export type RepoInfo = { description: string | null; license?: unknown };
 export type Score = { percent: number; review: string };
 
 export const DATES = ["26/11/26", "17/12/26", "11/02/27"] as const;
@@ -11,26 +11,78 @@ export function filterByDate<T extends { date: string }>(rows: T[], date: string
   return rows.filter((r) => r.date === date);
 }
 
+/** KB of real source code that earns the full 40 code points. */
+export const CODE_FULL_KB = 100;
+
+const LANGS: Record<string, string> = {
+  py: "Python", js: "JavaScript", jsx: "JavaScript", mjs: "JavaScript", ts: "TypeScript", tsx: "TypeScript",
+  vue: "Vue", svelte: "Svelte", java: "Java", kt: "Kotlin", php: "PHP", rb: "Ruby", go: "Go", rs: "Rust",
+  c: "C", h: "C", cpp: "C++", hpp: "C++", cs: "C#", swift: "Swift", dart: "Dart", html: "HTML", htm: "HTML",
+  css: "CSS", scss: "CSS", sass: "CSS", less: "CSS", sql: "SQL", sh: "Shell",
+};
+const GENERATED = /(^|\/)(node_modules|vendor|dist|build|target|venv|\.venv|__pycache__|\.next|coverage)\/|\.min\./;
+const DOCS_DIR = /(^|\/)(docs?|documentaci[oó]n|documentation|entregables)\//;
+const DOCUMENT = /\.(pdf|pptx?|docx?|odt|odp)$/;
+const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/;
+const STOCK_IMAGE = /favicon|(^|\/)icons?\/|(^|\/)(vite|react|vue|angular|logo192|logo512)\.(svg|png)$/;
+const TEST = /(^|\/)(tests?|__tests__|spec)\/|(^|\/)tests?[_.][^/]*$|[_.](test|spec)\.[a-z]+$/;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Rubric: code 40 (source-code KB, full at CODE_FULL_KB), README 15, documentation 15,
+ * images 10, description 10, LICENSE 10. Code is measured from the source files in the
+ * tree, never from the repo's total size, so videos, images and documents don't count as code.
+ */
 export function computeScore(repo: RepoInfo, tree: TreeItem[]): Score {
-  const paths = tree.map((t) => t.path.toLowerCase());
-  const has = (fn: (p: string) => boolean) => paths.some(fn);
+  const files = tree
+    .filter((t) => t.type === "blob")
+    .map((t) => ({ path: t.path.toLowerCase(), size: t.size ?? 0 }))
+    .filter((f) => !GENERATED.test(f.path));
   const base = (p: string) => p.split("/").pop() ?? p;
   const missing: string[] = [];
   let pts = 0;
-  const code = Math.min(40, Math.round((repo.size / 500) * 40));
+
+  const byLang = new Map<string, number>();
+  let codeBytes = 0;
+  let codeFiles = 0;
+  for (const f of files) {
+    const lang = LANGS[base(f.path).split(".").pop() ?? ""];
+    if (!lang || !base(f.path).includes(".")) continue;
+    codeBytes += f.size;
+    codeFiles += 1;
+    byLang.set(lang, (byLang.get(lang) ?? 0) + f.size);
+  }
+  const codeKb = Math.round(codeBytes / 1024);
+  const code = Math.min(40, Math.round((codeBytes / 1024 / CODE_FULL_KB) * 40));
   pts += code;
-  if (code < 40) missing.push(`código (${repo.size} KB)`);
-  if (has((p) => base(p).startsWith("readme"))) pts += 15; else missing.push("README");
-  if (has((p) => p === "docs" || p.startsWith("docs/") || /\.(pdf|pptx)$/.test(p))) pts += 15;
-  else missing.push("docs/PDF");
-  if (has((p) => /\.(png|jpe?g|gif|svg|webp)$/.test(p))) pts += 10; else missing.push("imágenes");
+  if (code < 40) missing.push(`más código (${codeKb} de ${CODE_FULL_KB} KB)`);
+  const langs = [...byLang].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([l]) => l);
+  const hasTests = files.some((f) => TEST.test(f.path));
+
+  const found: string[] = [];
+  if (files.some((f) => base(f.path).startsWith("readme"))) { pts += 15; found.push("README"); }
+  else missing.push("README");
+
+  const docsDir = files.some((f) => DOCS_DIR.test(f.path));
+  const documents = files.filter((f) => DOCUMENT.test(f.path)).length;
+  if (docsDir || documents) {
+    pts += 15;
+    if (docsDir) found.push("carpeta de documentación");
+    if (documents) found.push(plural(documents, "documento", "documentos"));
+  } else missing.push("documentación (carpeta docs o PDF/PPTX/DOCX)");
+
+  const images = files.filter((f) => IMAGE.test(f.path) && !STOCK_IMAGE.test(f.path)).length;
+  if (images) { pts += 10; found.push(plural(images, "imagen", "imágenes")); }
+  else missing.push("imágenes");
+
   if (repo.description && repo.description.trim()) pts += 10; else missing.push("descripción");
-  if (has((p) => base(p).startsWith("license") || base(p).startsWith("licence"))) pts += 10;
+  if (repo.license || files.some((f) => /^(licen[sc]e|copying)/.test(base(f.path)))) pts += 10;
   else missing.push("LICENSE");
-  return {
-    percent: pts,
-    review: missing.length
-      ? `El repositorio está incompleto. Faltan: ${missing.join(", ")}.`
-      : "El repositorio está completo y cumple con todos los requisitos.",
-  };
+
+  const codePart = codeFiles
+    ? `${codeKb} KB de código en ${plural(codeFiles, "archivo", "archivos")} (${langs.join(", ")})${hasTests ? ", con tests" : ", sin tests"}.`
+    : "Sin código fuente detectado.";
+  const docsPart = found.length ? ` Incluye ${found.join(", ")}.` : "";
+  const endPart = missing.length ? ` Falta: ${missing.join(", ")}.` : " Cumple con todos los requisitos.";
+  return { percent: pts, review: codePart + docsPart + endPart };
 }

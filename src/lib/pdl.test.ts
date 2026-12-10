@@ -1,15 +1,36 @@
 import { describe, it, expect } from "vitest";
 import { computeScore, DATES, ALL_DATES, filterByDate } from "./pdl";
+const KB = 1024;
+const file = (path: string, size = 10) => ({ path, type: "blob", size });
 describe("computeScore", () => {
   it("full repo is 100", () => {
-    const t = ["README.md", "docs/a.md", "img.png", "LICENSE"].map((path) => ({ path, type: "blob" }));
-    expect(computeScore({ size: 500, description: "x" }, t).percent).toBe(100);
+    const t = [file("src/app.py", 100 * KB), file("README.md"), file("docs/a.md"), file("img.png"), file("LICENSE")];
+    expect(computeScore({ description: "x" }, t).percent).toBe(100);
   });
-  it("empty repo with 250KB gets 20", () => {
-    expect(computeScore({ size: 250, description: null }, []).percent).toBe(20);
+  it("code is worth 40 and half the code earns 20", () => {
+    expect(computeScore({ description: null }, [file("main.py", 50 * KB)]).percent).toBe(20);
+    expect(computeScore({ description: null }, [file("main.py", 900 * KB)]).percent).toBe(40);
   });
-  it("PDF counts as docs (15)", () => {
-    expect(computeScore({ size: 0, description: null }, [{ path: "x.pdf", type: "blob" }]).percent).toBe(15);
+  it("videos, images and documents never count as code", () => {
+    expect(computeScore({ description: null }, [file("demo.mp4", 9000 * KB), file("data.json", 900 * KB)]).percent).toBe(0);
+  });
+  it("README is worth 15, description 10, LICENSE 10, an image 10", () => {
+    expect(computeScore({ description: null }, [file("README.md")]).percent).toBe(15);
+    expect(computeScore({ description: "x" }, []).percent).toBe(10);
+    expect(computeScore({ description: null }, [file("LICENSE")]).percent).toBe(10);
+    expect(computeScore({ description: null }, [file("capturas/a.png")]).percent).toBe(10);
+  });
+  it("PDF, PPTX or a docs/doc folder count as documentation (15)", () => {
+    expect(computeScore({ description: null }, [file("x.pdf")]).percent).toBe(15);
+    expect(computeScore({ description: null }, [file("x.pptx")]).percent).toBe(15);
+    expect(computeScore({ description: null }, [file("docs/a.md")]).percent).toBe(15);
+    expect(computeScore({ description: null }, [file("doc/a.md")]).percent).toBe(15);
+  });
+  it("review ends with a period and names what is missing", () => {
+    const r = computeScore({ description: null }, [file("main.py", 100 * KB)]).review;
+    expect(r.endsWith(".")).toBe(true);
+    expect(r).toContain("README");
+    expect(r).toContain("LICENSE");
   });
 });
 
